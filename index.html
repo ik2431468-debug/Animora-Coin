@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Animora Coin Store</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600;700&display=swap" rel="stylesheet">
+    
+    <!-- RAZORPAY SCRIPT -->
+    <script src="https://checkout.razorpay.com/v1/checkout.js"></script>
+    
+    <!-- FIREBASE SDK -->
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
+    
+    <!-- CRYPTO-JS for Signature Verification -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/crypto-js/4.1.1/crypto-js.min.js"></script>
+
+    <style>
+        :root {
+            --primary-color: #6a11cb;
+            --secondary-color: #2575fc;
+            --text-color: #333;
+            --bg-color: #f4f7fc;
+            --card-bg: #ffffff;
+            --best-value-color: #ffc107;
+        }
+        body {
+            font-family: 'Poppins', sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+        }
+        .container {
+            width: 100%;
+            max-width: 450px;
+            text-align: center;
+        }
+        .logo {
+            font-size: 36px;
+            font-weight: 700;
+            background: linear-gradient(45deg, var(--primary-color), var(--secondary-color));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            margin-bottom: 10px;
+        }
+        .subtitle {
+            font-size: 18px;
+            color: #555;
+            margin-bottom: 30px;
+        }
+        .coin-plan {
+            background: var(--card-bg);
+            border-radius: 15px;
+            padding: 20px;
+            margin-bottom: 20px;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            border: 2px solid transparent;
+            transition: all 0.3s ease;
+        }
+        .coin-plan.best-value {
+            border-color: var(--best-value-color);
+            position: relative;
+        }
+        .best-value-tag {
+            position: absolute;
+            top: -15px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: var(--best-value-color);
+            color: #fff;
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: 700;
+        }
+        .coin-details {
+            text-align: left;
+        }
+        .coin-amount {
+            font-size: 24px;
+            font-weight: 700;
+        }
+        .coin-icon {
+            font-size: 20px;
+        }
+        .buy-button {
+            background: linear-gradient(45deg, var(--secondary-color), var(--primary-color));
+            color: white;
+            border: none;
+            padding: 12px 30px;
+            border-radius: 10px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: transform 0.2s;
+        }
+        .buy-button:hover {
+            transform: scale(1.05);
+        }
+        #status-message {
+            margin-top: 20px;
+            font-weight: 600;
+            padding: 12px;
+            border-radius: 8px;
+            display: none;
+        }
+        #status-message.success { background-color: #d4edda; color: #155724; border: 1px solid #c3e6cb; }
+        #status-message.error { background-color: #f8d7da; color: #721c24; border: 1px solid #f5c6cb; }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <h1 class="logo">Animora</h1>
+        <p class="subtitle">Official Coin Store</p>
+
+        <!-- 50 Coins Plan -->
+        <div class="coin-plan">
+            <div class="coin-details">
+                <div class="coin-amount"><span class="coin-icon">💰</span> 50 Coins</div>
+            </div>
+            <button class="buy-button" onclick="buyCoins('50')">₹49 / $2.99</button>
+        </div>
+
+        <!-- 100 Coins Plan -->
+        <div class="coin-plan">
+            <div class="coin-details">
+                <div class="coin-amount"><span class="coin-icon">🛍️</span> 100 Coins</div>
+            </div>
+            <button class="buy-button" onclick="buyCoins('100')">₹89 / $4.99</button>
+        </div>
+
+        <!-- 500 Coins Plan (Best Value) -->
+        <div class="coin-plan best-value">
+            <div class="best-value-tag">Best Value</div>
+            <div class="coin-details">
+                <div class="coin-amount"><span class="coin-icon">💎</span> 500 Coins</div>
+            </div>
+            <button class="buy-button" onclick="buyCoins('500')">₹449 / $24.99</button>
+        </div>
+        
+        <p id="status-message"></p>
+
+    </div>
+
+    <script>
+        // --- STEP 1: APNI FIREBASE DETAILS YAHAN DAALEIN ---
+        const firebaseConfig = {
+  apiKey: "AIzaSyAsfrEtlan7_D6pnALhJIn7b571qrO3_WQ",
+  authDomain: "animora-e54d9.firebaseapp.com",
+  databaseURL: "https://animora-e54d9-default-rtdb.firebaseio.com",
+  projectId: "animora-e54d9",
+  storageBucket: "animora-e54d9.firebasestorage.app",
+  messagingSenderId: "177206149460",
+  appId: "1:177206149460:web:79e802f8d9287e50cd08c1"
+};
+        firebase.initializeApp(firebaseConfig);
+        const database = firebase.database();
+
+        // --- STEP 2: APNI RAZORPAY DETAILS YAHAN DAALEIN ---
+        const RAZORPAY_KEY_ID = 'rzp_test_RuhCwyqCtDndQw'; 
+        const RAZORPAY_KEY_SECRET = 'd13jmcYg9sGR0OAz894tXbLD';
+
+        function getUserIdFromUrl() {
+            const params = new URLSearchParams(window.location.search);
+            return params.get('uid');
+        }
+
+        const userId = getUserIdFromUrl();
+        const statusMessage = document.getElementById('status-message');
+        
+        async function buyCoins(plan) {
+            if (!userId) {
+                statusMessage.textContent = "Error: User ID not found. Please open this page from the Animora app.";
+                statusMessage.className = 'error';
+                statusMessage.style.display = 'block';
+                return;
+            }
+
+            let amount_inr, amount_usd, purchasedCoins;
+            switch(plan) {
+                case '50': amount_inr = 4900; amount_usd = 299; purchasedCoins = 50; break;
+                case '100': amount_inr = 8900; amount_usd = 499; purchasedCoins = 100; break;
+                case '500': amount_inr = 44900; amount_usd = 2499; purchasedCoins = 500; break;
+                default: alert('Invalid plan selected.'); return;
+            }
+            
+            const isProbablyIndia = (navigator.language || navigator.userLanguage).startsWith('en-IN');
+            const amount = isProbablyIndia ? amount_inr : amount_usd;
+            const currency = isProbablyIndia ? "INR" : "USD";
+
+            statusMessage.textContent = 'Creating a secure order...';
+            statusMessage.style.display = 'block';
+            statusMessage.className = '';
+
+            try {
+                const orderResponse = await fetch(`https://cors-anywhere.herokuapp.com/https://api.razorpay.com/v1/orders`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': 'Basic ' + btoa(RAZORPAY_KEY_ID + ':' + RAZORPAY_KEY_SECRET),
+                        'X-Requested-With': 'XMLHttpRequest'
+                    },
+                    body: JSON.stringify({ amount, currency, receipt: `receipt_${userId}_${Date.now()}` })
+                });
+
+                if (!orderResponse.ok) {
+                    const errorData = await orderResponse.json();
+                    throw new Error(`Order creation failed: ${errorData.error.description}`);
+                }
+                const order = await orderResponse.json();
+
+                const options = {
+                    key: RAZORPAY_KEY_ID,
+                    amount: order.amount,
+                    currency: order.currency,
+                    name: "Animora",
+                    description: `Purchase of ${purchasedCoins} Ani Coins`,
+                    image: "https://i.imgur.com/your-logo.png",
+                    order_id: order.id,
+                    handler: function (response){
+                        statusMessage.textContent = 'Payment successful! Verifying signature...';
+                        statusMessage.className = 'success';
+
+                        const dataToSign = order.id + "|" + response.razorpay_payment_id;
+                        const expectedSignature = CryptoJS.HmacSHA256(dataToSign, RAZORPAY_KEY_SECRET).toString();
+
+                        if (expectedSignature === response.razorpay_signature) {
+                            statusMessage.textContent = 'Verification successful! Updating your wallet...';
+                            updateCoinsInFirebase(userId, purchasedCoins, response.razorpay_payment_id, order.id);
+                        } else {
+                            statusMessage.textContent = 'Payment Verification Failed! Coins not added. Please contact support.';
+                            statusMessage.className = 'error';
+                        }
+                    },
+                    theme: { "color": "#2575fc" }
+                };
+                
+                const rzp = new Razorpay(options);
+                
+                rzp.on('payment.failed', function (response){
+                    console.error("Payment Failed:", response.error);
+                    statusMessage.textContent = `Payment failed: ${response.error.description}`;
+                    statusMessage.className = 'error';
+                });
+
+                statusMessage.style.display = 'none';
+                rzp.open();
+
+            } catch (error) {
+                console.error("Error during payment process:", error);
+                statusMessage.textContent = `An error occurred: ${error.message}`;
+                statusMessage.className = 'error';
+            }
+        }
+
+        async function updateCoinsInFirebase(uid, coinsToAdd, paymentId, orderId) {
+            const userRef = database.ref(`users/${uid}`);
+            try {
+                await userRef.child('coins').transaction((currentCoins) => {
+                    return (currentCoins || 0) + coinsToAdd;
+                });
+                
+                await database.ref(`purchase_transactions/${paymentId}`).set({
+                    userId: uid,
+                    orderId: orderId,
+                    coinsAdded: coinsToAdd,
+                    status: 'success_verified',
+                    timestamp: firebase.database.ServerValue.TIMESTAMP
+                });
+
+                statusMessage.textContent = `${coinsToAdd} coins added to your wallet successfully! You can close this page now.`;
+                statusMessage.className = 'success';
+                
+            } catch (error) {
+                console.error("Firebase update failed:", error);
+                statusMessage.textContent = 'Payment was successful, but we could not update your wallet. Please contact support with Payment ID.';
+                statusMessage.className = 'error';
+                await database.ref(`failed_coin_updates/${paymentId}`).set({
+                    userId: uid,
+                    orderId: orderId,
+                    coinsToAdd: coinsToAdd,
+                    reason: 'Firebase update failed after successful payment.',
+                    timestamp: firebase.database.ServerValue.TIMESTAMP
+                });
+            }
+        }
+    </script>
+</body>
+</html>
